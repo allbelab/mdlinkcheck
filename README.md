@@ -16,7 +16,7 @@ when a missing file name exists exactly once somewhere else in the folder, it pr
 
 exit code 1 when something is broken, 0 when fine, 2 for bad usage.
 
-limits: it does not know github only links like `../blob/main/x` (reported as not found), and it does not fetch web urls.
+limits: it does not know mkdocs i18n suffix setups (a link from `page.de.md` to `guide.md` is resolved to `guide.de.md` by the plugin, so its german anchors look broken), it does not know github only links like `../blob/main/x` (reported as not found), and it does not fetch web urls.
 
 tests: `python3 -m pytest`
 
