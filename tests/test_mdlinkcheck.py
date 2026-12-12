@@ -1,0 +1,89 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import mdlinkcheck
+
+SCRIPT = Path(__file__).resolve().parent.parent / "mdlinkcheck.py"
+
+
+def write(folder, name, text):
+    target = folder / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+    return target
+
+
+def problems_for(folder):
+    all_problems = []
+    cache = {}
+    for md in mdlinkcheck.find_markdown_files([folder]):
+        all_problems.extend(mdlinkcheck.check_file(md, folder, cache))
+    return all_problems
+
+
+def test_good_links_pass(tmp_path):
+    write(tmp_path, "a.md", "# Title\n\nsee [b](b.md), [section](b.md#second-part), [self](#title) and [web](https://example.com/x.md)\n")
+    write(tmp_path, "b.md", "# B\n\n## Second part\n")
+    assert problems_for(tmp_path) == []
+
+
+def test_missing_file_and_anchor_are_found(tmp_path):
+    write(tmp_path, "a.md", "[gone](nope.md)\n[bad anchor](b.md#nothing)\n[bad self](#nothing)\n")
+    write(tmp_path, "b.md", "# B\n")
+    found = {(p["line"], p["problem"]) for p in problems_for(tmp_path)}
+    assert found == {(1, "file not found"), (2, "anchor not found"), (3, "anchor not found")}
+
+
+def test_query_string_is_cut_before_lookup(tmp_path):
+    write(tmp_path, "a.md", "[plain](b.md?plain=1) and [with anchor](b.md?x=1#b)\n")
+    write(tmp_path, "b.md", "# B\n")
+    assert problems_for(tmp_path) == []
+
+
+def test_code_blocks_and_inline_code_are_skipped(tmp_path):
+    write(tmp_path, "a.md", "```\n[x](missing.md)\n```\n\nuse `[y](missing.md)` like that\n")
+    assert problems_for(tmp_path) == []
+
+
+def test_reference_links(tmp_path):
+    write(tmp_path, "a.md", "[ok][one] and [bad][two] and [lost][three]\n\n[one]: b.md\n[two]: missing.md\n")
+    write(tmp_path, "b.md", "# B\n")
+    found = sorted(p["problem"] for p in problems_for(tmp_path))
+    assert found == ["file not found", "reference has no definition"]
+
+
+def test_duplicate_headings_get_numbered_anchors(tmp_path):
+    write(tmp_path, "a.md", "[one](b.md#same) [two](b.md#same-1) [three](b.md#same-2)\n")
+    write(tmp_path, "b.md", "# Same\n\n# Same\n")
+    assert [p["link"] for p in problems_for(tmp_path)] == ["b.md#same-2"]
+
+
+def test_github_slug_rules():
+    assert mdlinkcheck.github_slug("Hello, World! (v2)") == "hello-world-v2"
+    assert mdlinkcheck.github_slug("`code` and **bold**") == "code-and-bold"
+    assert mdlinkcheck.github_slug("A [link](x.md) here") == "a-link-here"
+
+
+def test_html_anchor_and_root_relative_links(tmp_path):
+    write(tmp_path, "a.md", '[x](docs/b.md#custom) [y](/docs/b.md)\n')
+    write(tmp_path, "docs/b.md", '<a name="custom"></a>\n# B\n')
+    assert problems_for(tmp_path) == []
+
+
+def test_percent_encoded_paths(tmp_path):
+    write(tmp_path, "a.md", "[x](my%20file.md)\n")
+    write(tmp_path, "my file.md", "# hi\n")
+    assert problems_for(tmp_path) == []
+
+
+def test_cli_exit_codes(tmp_path):
+    write(tmp_path, "a.md", "[gone](nope.md)\n")
+    broken = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path)], capture_output=True, text=True)
+    assert broken.returncode == 1
+    assert "file not found: nope.md" in broken.stdout
+    write(tmp_path, "a.md", "fine\n")
+    fine = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path)], capture_output=True, text=True)
+    assert fine.returncode == 0
+    missing = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "zzz")], capture_output=True, text=True)
+    assert missing.returncode == 2
