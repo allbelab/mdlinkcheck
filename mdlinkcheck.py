@@ -20,7 +20,7 @@ HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 HTML_ANCHOR = re.compile(r"""<a\s[^>]*?(?:id|name)=["']([^"']+)["']""", re.IGNORECASE)
 
 
-def strip_code(markdown_text):
+def strip_code(markdown_text, keep_inline_code=False):
     kept_lines = []
     fence_marker = None
     for line in markdown_text.split("\n"):
@@ -34,7 +34,10 @@ def strip_code(markdown_text):
             fence_marker = fence_start.group(1)
             kept_lines.append("")
             continue
-        kept_lines.append(re.sub(r"(`+)(?:(?!\1).)+\1", lambda found: " " * len(found.group(0)), line))
+        if keep_inline_code:
+            kept_lines.append(line)
+        else:
+            kept_lines.append(re.sub(r"(`+)(?:(?!\1).)+\1", lambda found: " " * len(found.group(0)), line))
     return "\n".join(kept_lines)
 
 
@@ -50,7 +53,7 @@ def github_slug(heading_text):
 def anchors_of(markdown_text):
     found_anchors = set()
     seen_counts = {}
-    for line in strip_code(markdown_text).split("\n"):
+    for line in strip_code(markdown_text, keep_inline_code=True).split("\n"):
         heading = HEADING.match(line)
         if heading:
             slug = github_slug(heading.group(2))

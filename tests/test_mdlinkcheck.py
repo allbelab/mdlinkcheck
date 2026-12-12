@@ -87,3 +87,8 @@ def test_cli_exit_codes(tmp_path):
     assert fine.returncode == 0
     missing = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "zzz")], capture_output=True, text=True)
     assert missing.returncode == 2
+
+
+def test_inline_code_in_a_heading_still_counts_for_its_anchor(tmp_path):
+    write(tmp_path, "a.md", "[x](#one-time-setup-put-wiki-on-path) [y](#3-hard-design--dogfood-hard-v1)\n\n### One-time setup: put `wiki` on PATH\n\n## 3. Hard design \u2014 `dogfood-hard` v1\n")
+    assert problems_for(tmp_path) == []
