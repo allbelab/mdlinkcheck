@@ -17,8 +17,9 @@ def write(folder, name, text):
 def problems_for(folder):
     all_problems = []
     cache = {}
+    by_name = mdlinkcheck.index_files_by_name([folder])
     for md in mdlinkcheck.find_markdown_files([folder]):
-        all_problems.extend(mdlinkcheck.check_file(md, folder, cache))
+        all_problems.extend(mdlinkcheck.check_file(md, folder, cache, by_name))
     return all_problems
 
 
@@ -94,3 +95,18 @@ def test_cli_exit_codes(tmp_path):
 def test_inline_code_in_a_heading_still_counts_for_its_anchor(tmp_path):
     write(tmp_path, "a.md", "[x](#one-time-setup-put-wiki-on-path) [y](#3-hard-design--dogfood-hard-v1)\n\n### One-time setup: put `wiki` on PATH\n\n## 3. Hard design \u2014 `dogfood-hard` v1\n")
     assert problems_for(tmp_path) == []
+
+
+def test_suggests_the_only_file_with_that_name(tmp_path):
+    write(tmp_path, ".github/workflows/README.md", "[guide](../../docs/GUIDE.md)\n")
+    write(tmp_path, "docs/deployment/GUIDE.md", "# guide\n")
+    (problem,) = problems_for(tmp_path)
+    assert problem["suggestion"] == "../../docs/deployment/GUIDE.md"
+
+
+def test_no_suggestion_when_the_name_is_ambiguous(tmp_path):
+    write(tmp_path, "a.md", "[guide](missing/GUIDE.md)\n")
+    write(tmp_path, "x/GUIDE.md", "# one\n")
+    write(tmp_path, "y/GUIDE.md", "# two\n")
+    (problem,) = problems_for(tmp_path)
+    assert "suggestion" not in problem

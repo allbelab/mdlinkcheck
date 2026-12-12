@@ -3,9 +3,11 @@
 # checks: [text](path), [text](path#anchor), [text](#anchor), reference style [text][ref] with [ref]: path
 # skips: http(s) mailto and other urls, fenced code blocks and inline code
 # query strings (file.md?plain=1) are cut off before the file is looked up
+# when a missing file name exists exactly once elsewhere in the folder it suggests that path
 # exit code 0 = all fine, 1 = broken links found, 2 = bad usage
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -83,7 +85,17 @@ def links_of(markdown_text):
     return found_links
 
 
-def check_file(markdown_path, root_folder, anchor_cache):
+
+def suggest_path(missing_target, markdown_path, root_folder, all_files_by_name):
+    wanted_name = Path(missing_target).name
+    candidates = all_files_by_name.get(wanted_name, [])
+    if len(candidates) != 1:
+        return None
+    relative = Path(os.path.relpath(candidates[0], markdown_path.parent))
+    return relative.as_posix()
+
+
+def check_file(markdown_path, root_folder, anchor_cache, all_files_by_name=None):
     problems = []
     markdown_text = markdown_path.read_text(errors="replace")
     for line_number, target in links_of(markdown_text):
@@ -101,7 +113,11 @@ def check_file(markdown_path, root_folder, anchor_cache):
         else:
             target_file = markdown_path.parent / path_part
         if not target_file.exists():
-            problems.append({"file": str(markdown_path), "line": line_number, "link": target, "problem": "file not found"})
+            problem = {"file": str(markdown_path), "line": line_number, "link": target, "problem": "file not found"}
+            suggestion = suggest_path(path_part, markdown_path, root_folder, all_files_by_name or {})
+            if suggestion:
+                problem["suggestion"] = suggestion
+            problems.append(problem)
             continue
         if fragment and target_file.suffix.lower() in (".md", ".markdown"):
             if target_file not in anchor_cache:
@@ -109,6 +125,17 @@ def check_file(markdown_path, root_folder, anchor_cache):
             if unquote(fragment).lower() not in {a.lower() for a in anchor_cache[target_file]}:
                 problems.append({"file": str(markdown_path), "line": line_number, "link": target, "problem": "anchor not found"})
     return problems
+
+
+def index_files_by_name(places):
+    by_name = {}
+    for place in places:
+        place_path = Path(place)
+        if place_path.is_dir():
+            for candidate in place_path.rglob("*"):
+                if candidate.is_file() and not SKIPPED_FOLDERS.intersection(candidate.relative_to(place_path).parts):
+                    by_name.setdefault(candidate.name, []).append(candidate)
+    return by_name
 
 
 def find_markdown_files(places):
@@ -133,13 +160,15 @@ def main(argv):
     root_folder = Path(places[0]) if Path(places[0]).is_dir() else Path(places[0]).parent
     anchor_cache = {}
     all_problems = []
+    files_by_name = index_files_by_name(places)
     for markdown_path in find_markdown_files(places):
-        all_problems.extend(check_file(markdown_path, root_folder, anchor_cache))
+        all_problems.extend(check_file(markdown_path, root_folder, anchor_cache, files_by_name))
     if wants_json:
         print(json.dumps(all_problems, indent=2))
     else:
         for problem in all_problems:
-            print(f"{problem['file']}:{problem['line']}: {problem['problem']}: {problem['link']}")
+            hint = f"  (did you mean {problem['suggestion']}?)" if problem.get("suggestion") else ""
+            print(f"{problem['file']}:{problem['line']}: {problem['problem']}: {problem['link']}{hint}")
         if not all_problems:
             print("no broken links")
     return 1 if all_problems else 0
