@@ -63,6 +63,8 @@ def test_github_slug_rules():
     assert mdlinkcheck.github_slug("Hello, World! (v2)") == "hello-world-v2"
     assert mdlinkcheck.github_slug("`code` and **bold**") == "code-and-bold"
     assert mdlinkcheck.github_slug("A [link](x.md) here") == "a-link-here"
+    assert mdlinkcheck.github_slug("`BLUEPRINT_AUTOMERGE`") == "blueprint_automerge"
+    assert mdlinkcheck.github_slug("some _emphasis_ here") == "some-emphasis-here"
 
 
 def test_html_anchor_and_root_relative_links(tmp_path):

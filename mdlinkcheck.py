@@ -43,7 +43,8 @@ def strip_code(markdown_text, keep_inline_code=False):
 
 def github_slug(heading_text):
     plain_text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading_text)
-    plain_text = re.sub(r"[`*_~]", "", plain_text)
+    plain_text = re.sub(r"(?<!\w)_+(.+?)_+(?!\w)", r"\1", plain_text)
+    plain_text = re.sub(r"[`*~]", "", plain_text)
     plain_text = re.sub(r"<[^>]+>", "", plain_text)
     slug = plain_text.strip().lower()
     slug = re.sub(r"[^\w\- ]", "", slug)
