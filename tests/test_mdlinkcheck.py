@@ -110,3 +110,11 @@ def test_no_suggestion_when_the_name_is_ambiguous(tmp_path):
     write(tmp_path, "y/GUIDE.md", "# two\n")
     (problem,) = problems_for(tmp_path)
     assert "suggestion" not in problem
+
+
+def test_site_routes_flag_skips_root_links(tmp_path):
+    write(tmp_path, "a.md", "[route](/getting-started)\n")
+    with_routes = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path), "--site-routes"], capture_output=True, text=True)
+    without = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path)], capture_output=True, text=True)
+    assert with_routes.returncode == 0
+    assert without.returncode == 1

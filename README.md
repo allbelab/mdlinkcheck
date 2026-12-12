@@ -14,6 +14,8 @@ what it skips: web urls, mailto, fenced code and inline code. query strings are 
 
 when a missing file name exists exactly once somewhere else in the folder, it prints that path as a hint (`did you mean ../docs/deployment/x.md?`).
 
+`--site-routes` skips links that start with `/` (docs sites like docusaurus use them as routes, not files).
+
 exit code 1 when something is broken, 0 when fine, 2 for bad usage.
 
 limits: it does not know mkdocs i18n suffix setups (a link from `page.de.md` to `guide.md` is resolved to `guide.de.md` by the plugin, so its german anchors look broken), it does not know github only links like `../blob/main/x` (reported as not found), and it does not fetch web urls.

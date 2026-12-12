@@ -1,5 +1,6 @@
 # mdlinkcheck: find broken relative links and heading anchors in markdown files. stdlib only.
-# usage: python3 mdlinkcheck.py [folder or files...] [--json]
+# usage: python3 mdlinkcheck.py [folder or files...] [--json] [--site-routes]
+# --site-routes skips links that start with / (docs sites like docusaurus use them as routes, not files)
 # checks: [text](path), [text](path#anchor), [text](#anchor), reference style [text][ref] with [ref]: path
 # skips: http(s) mailto and other urls, fenced code blocks and inline code
 # query strings (file.md?plain=1) are cut off before the file is looked up
@@ -95,7 +96,7 @@ def suggest_path(missing_target, markdown_path, root_folder, all_files_by_name):
     return relative.as_posix()
 
 
-def check_file(markdown_path, root_folder, anchor_cache, all_files_by_name=None):
+def check_file(markdown_path, root_folder, anchor_cache, all_files_by_name=None, skip_root_links=False):
     problems = []
     markdown_text = markdown_path.read_text(errors="replace")
     for line_number, target in links_of(markdown_text):
@@ -103,6 +104,8 @@ def check_file(markdown_path, root_folder, anchor_cache, all_files_by_name=None)
             problems.append({"file": str(markdown_path), "line": line_number, "link": target, "problem": "reference has no definition"})
             continue
         if not target or URL_SCHEME.match(target) or target.startswith("//"):
+            continue
+        if skip_root_links and target.startswith("/"):
             continue
         path_part, _, fragment = target.partition("#")
         path_part = unquote(path_part.split("?", 1)[0])
@@ -153,6 +156,7 @@ def find_markdown_files(places):
 
 def main(argv):
     wants_json = "--json" in argv
+    skip_root_links = "--site-routes" in argv
     places = [arg for arg in argv[1:] if not arg.startswith("--")] or ["."]
     if any(not Path(place).exists() for place in places):
         print("usage: mdlinkcheck.py [folder or files...] [--json]", file=sys.stderr)
@@ -162,7 +166,7 @@ def main(argv):
     all_problems = []
     files_by_name = index_files_by_name(places)
     for markdown_path in find_markdown_files(places):
-        all_problems.extend(check_file(markdown_path, root_folder, anchor_cache, files_by_name))
+        all_problems.extend(check_file(markdown_path, root_folder, anchor_cache, files_by_name, skip_root_links))
     if wants_json:
         print(json.dumps(all_problems, indent=2))
     else:
