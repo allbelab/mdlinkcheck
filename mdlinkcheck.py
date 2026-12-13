@@ -1,7 +1,8 @@
 # mdlinkcheck: find broken relative links and heading anchors in markdown files. stdlib only.
 # usage: python3 mdlinkcheck.py [folder or files...] [--json] [--site-routes]
 # --site-routes skips links that start with / (docs sites like docusaurus use them as routes, not files)
-# checks: [text](path), [text](path#anchor), [text](#anchor), reference style [text][ref] with [ref]: path
+# checks: [text](path), [text](path#anchor), [text](#anchor), reference style [text][ref] with [ref]: path,
+# and html <a href>, <img src>, <source src>, <link href> written inside the markdown
 # skips: http(s) mailto and other urls, fenced code blocks and inline code
 # query strings (file.md?plain=1) are cut off before the file is looked up
 # when a missing file name exists exactly once elsewhere in the folder it suggests that path
@@ -18,6 +19,7 @@ SKIPPED_FOLDERS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist
 INLINE_LINK = re.compile(r"(?<!\\)!?\[(?:[^\]\\]|\\.)*\]\(\s*(<[^>]*>|[^)\s]*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 REFERENCE_USE = re.compile(r"(?<!\\)!?\[(?:[^\]\\]|\\.)*\]\[([^\]]*)\]")
 REFERENCE_DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(<[^>]*>|\S+)", re.MULTILINE)
+HTML_LINK = re.compile(r"""<(?:a|img|source|link)\b[^>]*?\b(?:href|src)=["']([^"']+)["']""", re.IGNORECASE)
 URL_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 HTML_ANCHOR = re.compile(r"""<a\s[^>]*?(?:id|name)=["']([^"']+)["']""", re.IGNORECASE)
@@ -79,6 +81,8 @@ def links_of(markdown_text):
             continue
         for match in INLINE_LINK.finditer(line):
             found_links.append((line_number, match.group(1).strip("<>")))
+        for match in HTML_LINK.finditer(line):
+            found_links.append((line_number, match.group(1).strip()))
         for match in REFERENCE_USE.finditer(line):
             name = match.group(1).lower()
             if match.group(1) and name not in definitions:

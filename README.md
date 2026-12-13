@@ -8,7 +8,7 @@ python3 mdlinkcheck.py docs README.md  # chosen folders and files
 python3 mdlinkcheck.py . --json
 ```
 
-what it checks: `[text](path)`, `[text](path#anchor)`, `[text](#anchor)`, `[text][ref]` with a `[ref]: path` definition. anchors use github heading rules (lowercase, punctuation dropped, duplicates numbered `-1` `-2`) plus `<a name="...">` and `<a id="...">`.
+what it checks: html `<a href>` / `<img src>` too, and `[text](path)`, `[text](path#anchor)`, `[text](#anchor)`, `[text][ref]` with a `[ref]: path` definition. anchors use github heading rules (lowercase, punctuation dropped, duplicates numbered `-1` `-2`) plus `<a name="...">` and `<a id="...">`.
 
 what it skips: web urls, mailto, fenced code and inline code. query strings are cut off before looking up the file (`b.md?plain=1`). a path starting with `/` is relative to the first folder you gave.
 

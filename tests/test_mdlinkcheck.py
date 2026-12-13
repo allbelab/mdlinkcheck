@@ -118,3 +118,11 @@ def test_site_routes_flag_skips_root_links(tmp_path):
     without = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path)], capture_output=True, text=True)
     assert with_routes.returncode == 0
     assert without.returncode == 1
+
+
+def test_html_images_and_links_are_checked(tmp_path):
+    write(tmp_path, "a.md", '<p align="center"><img src="docs/missing.png" width="80"></p>\n<a href="b.md#top">ok</a> <a href="https://example.com/x">web</a>\n<img src="docs/there.png">\n')
+    write(tmp_path, "b.md", '# Top\n')
+    write(tmp_path, "docs/there.png", "x")
+    found = problems_for(tmp_path)
+    assert [(p["line"], p["link"]) for p in found] == [(1, "docs/missing.png")]
