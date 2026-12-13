@@ -126,3 +126,8 @@ def test_html_images_and_links_are_checked(tmp_path):
     write(tmp_path, "docs/there.png", "x")
     found = problems_for(tmp_path)
     assert [(p["line"], p["link"]) for p in found] == [(1, "docs/missing.png")]
+
+
+def test_angle_brackets_inside_code_stay_in_the_anchor():
+    assert mdlinkcheck.github_slug("A failure: `failed with <class>`") == "a-failure-failed-with-class"
+    assert mdlinkcheck.github_slug("Text <b>bold</b> here") == "text-bold-here"
